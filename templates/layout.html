@@ -1,0 +1,43 @@
+<!DOCTYPE html>
+<html lang="en" data-theme="light">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>PeopleLaw AI | Know Your Rights. Get Justice.</title>
+    <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&display=swap" rel="stylesheet">
+    <link rel="stylesheet" href="{{ url_for('static', filename='css/style.css') }}">
+</head>
+<body>
+
+<nav class="navbar">
+    <a href="/" class="nav-brand">⚖️ PeopleLaw AI</a>
+    <div class="nav-links">
+        <button id="themeToggle" class="btn btn-outline">🌙</button>
+        
+        <div id="authLinks">
+            <a href="/login" class="btn btn-outline">Login</a>
+            <a href="/register" class="btn btn-primary">Register</a>
+        </div>
+        
+        <div id="userLinks" class="hidden">
+            <a href="/dashboard">Dashboard</a>
+            <button id="logoutBtn" class="btn btn-outline">Logout</button>
+        </div>
+    </div>
+</nav>
+
+<main>
+    {% block content %}{% endblock %}
+</main>
+
+<footer style="text-align: center; padding: 2rem; border-top: 1px solid var(--border-color); margin-top: 4rem;">
+    <p style="color: var(--text-muted); font-size: 0.9rem;">
+        Disclaimer: AI-generated legal information, not professional legal advice.<br>
+        Made with ❤️ for Indian Citizens
+    </p>
+</footer>
+
+<script src="{{ url_for('static', filename='js/app.js') }}"></script>
+{% block scripts %}{% endblock %}
+</body>
+</html>

@@ -1,0 +1,173 @@
+{% extends "layout.html" %}
+
+{% block content %}
+<section class="hero">
+    <h1>Know Your Rights. Get Justice.</h1>
+    <p>Describe your legal problem in simple words. Our AI analyses it and gives you the exact Indian law, your rights, and step-by-step action plan — instantly.</p>
+    
+    <div class="textarea-container">
+        <textarea id="problemInput" placeholder="Loading examples..."></textarea>
+    </div>
+    
+    <button id="analyseBtn" class="btn btn-primary" style="font-size: 1.2rem; padding: 1rem 2rem;">🔍 Analyse My Problem</button>
+    
+    <div class="trust-badges">
+        <span>✅ Based on Indian Constitution</span>
+        <span>✅ BNS | BNSS | All Major Indian Acts</span>
+        <span>✅ Free Forever</span>
+    </div>
+</section>
+
+<div class="category-chips" id="categoryChips">
+    <!-- Categories will be loaded here via JS -->
+</div>
+
+<!-- Result Card -->
+<div id="resultCard" class="result-card">
+    <div class="result-header flex justify-between items-center">
+        <h2>⚖️ Legal Analysis Result</h2>
+        <span id="resCategory" class="badge badge-medium"></span>
+    </div>
+    
+    <div class="result-section">
+        <h3>📌 Applicable Act</h3>
+        <p id="resActName" style="font-weight: 600;"></p>
+        <p id="resSection" style="color: var(--text-muted);"></p>
+    </div>
+    
+    <div class="result-section" id="resConstSection">
+        <h3>🏛️ Constitutional Right</h3>
+        <p id="resConst"></p>
+    </div>
+    
+    <div class="result-section">
+        <h3>🛡️ Your Rights</h3>
+        <p id="resRights"></p>
+    </div>
+    
+    <div class="result-section">
+        <h3>✅ Action Steps</h3>
+        <ul id="resSteps" class="action-steps"></ul>
+    </div>
+    
+    <div class="result-section" style="background: var(--bg-color); padding: 1rem; border-radius: 8px;">
+        <p><strong>🏛️ Authority:</strong> <span id="resAuthority"></span></p>
+        <p><strong>📞 Helpline:</strong> <span id="resHelpline"></span></p>
+        <p><strong>⏰ Time Limit:</strong> <span id="resTimeLimit"></span></p>
+        <p><strong>⚡ Severity:</strong> <span id="resSeverity" style="text-transform: capitalize;"></span></p>
+    </div>
+    
+    <div class="flex justify-between items-center mt-4">
+        <button class="btn btn-outline" onclick="window.print()">🖨️ Print PDF</button>
+        <div style="text-align: right;">
+            <span style="font-weight: bold; margin-right: 10px;">Was this helpful?</span>
+            <button class="btn btn-success" id="btnHelpfulYes" onclick="submitFeedback(true)">👍 Yes</button>
+            <button class="btn btn-danger" id="btnHelpfulNo" onclick="submitFeedback(false)">👎 No</button>
+        </div>
+    </div>
+</div>
+
+<div id="loadingIndicator" class="result-card" style="display: none;">
+    <h2 class="text-center" style="color: var(--primary);">🤖 AI is analyzing Indian Law Database...</h2>
+    <div class="skeleton"></div>
+    <div class="skeleton" style="width: 80%"></div>
+    <div class="skeleton" style="width: 90%"></div>
+    <br>
+    <div class="skeleton"></div>
+    <div class="skeleton" style="width: 60%"></div>
+</div>
+
+{% endblock %}
+
+{% block scripts %}
+<script src="https://cdn.jsdelivr.net/npm/canvas-confetti@1.6.0/dist/confetti.browser.min.js"></script>
+<script>
+    const examples = [
+        "My employer hasn't paid salary for 2 months...",
+        "My landlord locked my house without notice...",
+        "I was sold a defective product online...",
+        "Police is not registering my FIR..."
+    ];
+    let exampleIndex = 0;
+    const inputField = document.getElementById('problemInput');
+    let currentQueryId = null;
+
+    setInterval(() => {
+        if (!inputField.value && document.activeElement !== inputField) {
+            inputField.placeholder = examples[exampleIndex];
+            exampleIndex = (exampleIndex + 1) % examples.length;
+        }
+    }, 3000);
+    inputField.placeholder = examples[0];
+
+    // Load categories
+    api.get('/api/legal/categories').then(data => {
+        const container = document.getElementById('categoryChips');
+        data.categories.forEach(cat => {
+            const el = document.createElement('div');
+            el.className = 'chip';
+            el.innerHTML = `${cat.icon} ${cat.name}`;
+            el.onclick = () => {
+                if(cat.example_problems && cat.example_problems.length > 0) {
+                    inputField.value = cat.example_problems[0];
+                }
+            };
+            container.appendChild(el);
+        });
+    });
+
+    document.getElementById('analyseBtn').addEventListener('click', async () => {
+        const problem = inputField.value.trim();
+        if (!problem) return showToast('Please describe your problem');
+
+        document.getElementById('resultCard').style.display = 'none';
+        document.getElementById('loadingIndicator').style.display = 'block';
+
+        try {
+            const data = await api.post('/api/legal/analyse', { problem });
+            currentQueryId = data.query_id;
+            const res = data.result;
+
+            document.getElementById('resCategory').textContent = res.category;
+            document.getElementById('resActName').textContent = res.act_name;
+            document.getElementById('resSection').textContent = res.section;
+            
+            if(res.constitutional_article) {
+                document.getElementById('resConst').textContent = res.constitutional_article;
+                document.getElementById('resConstSection').style.display = 'block';
+            } else {
+                document.getElementById('resConstSection').style.display = 'none';
+            }
+            
+            document.getElementById('resRights').textContent = res.rights;
+            
+            const stepsHtml = res.action_steps.map(s => `<li>${s}</li>`).join('');
+            document.getElementById('resSteps').innerHTML = stepsHtml;
+            
+            document.getElementById('resAuthority').textContent = res.complaint_authority;
+            document.getElementById('resHelpline').textContent = res.helpline || 'N/A';
+            document.getElementById('resTimeLimit').textContent = res.time_limit || 'N/A';
+            document.getElementById('resSeverity').textContent = res.severity;
+
+            document.getElementById('loadingIndicator').style.display = 'none';
+            document.getElementById('resultCard').style.display = 'block';
+            
+            // Confetti
+            confetti({ particleCount: 100, spread: 70, origin: { y: 0.6 } });
+        } catch (err) {
+            document.getElementById('loadingIndicator').style.display = 'none';
+            showToast(err.message);
+        }
+    });
+
+    async function submitFeedback(helpful) {
+        if (!currentQueryId) return;
+        try {
+            await api.post('/api/feedback', { queryId: currentQueryId, helpful });
+            showToast('Thank you for your feedback!');
+        } catch (err) {
+            showToast('Failed to submit feedback');
+        }
+    }
+</script>
+{% endblock %}

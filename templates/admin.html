@@ -1,0 +1,75 @@
+{% extends "layout.html" %}
+
+{% block content %}
+<div class="dashboard-container">
+    <div class="flex justify-between items-center mb-4">
+        <h2 style="color: var(--primary);">Admin Dashboard ⚙️</h2>
+    </div>
+
+    <div style="display: grid; grid-template-columns: repeat(3, 1fr); gap: 1rem; margin-bottom: 2rem;">
+        <div class="history-card text-center">
+            <h3>Total Users</h3>
+            <p id="statUsers" style="font-size: 2rem; color: var(--primary); font-weight: bold;">0</p>
+        </div>
+        <div class="history-card text-center">
+            <h3>Total Queries</h3>
+            <p id="statQueries" style="font-size: 2rem; color: var(--accent); font-weight: bold;">0</p>
+        </div>
+        <div class="history-card text-center">
+            <h3>Feedback Received</h3>
+            <p id="statFeedback" style="font-size: 2rem; color: var(--success); font-weight: bold;">0</p>
+        </div>
+    </div>
+
+    <h3>Recent Queries</h3>
+    <div id="recentContainer" style="margin-top: 1rem;">
+        <p class="text-muted">Loading...</p>
+    </div>
+</div>
+{% endblock %}
+
+{% block scripts %}
+<script>
+if (!isLoggedIn()) {
+    window.location.href = '/login';
+}
+
+const user = JSON.parse(localStorage.getItem('user') || '{}');
+if (user.role !== 'admin') {
+    alert('Admin access required');
+    window.location.href = '/dashboard';
+}
+
+async function loadStats() {
+    try {
+        const data = await api.get('/api/admin/stats');
+        document.getElementById('statUsers').textContent = data.total_users;
+        document.getElementById('statQueries').textContent = data.total_queries;
+        document.getElementById('statFeedback').textContent = data.total_feedback;
+        
+        const container = document.getElementById('recentContainer');
+        container.innerHTML = '';
+        data.recent_queries.forEach(q => {
+            const date = new Date(q.created_at).toLocaleString();
+            const el = document.createElement('div');
+            el.className = 'history-card';
+            el.innerHTML = `
+                <div class="flex justify-between">
+                    <strong>User ID: ${q.user_id || 'Guest'}</strong>
+                    <span style="color: var(--text-muted);">${date}</span>
+                </div>
+                <p style="margin-top: 0.5rem;">"${q.problem.substring(0, 100)}..."</p>
+                <div style="margin-top: 0.5rem;">
+                    <span class="badge badge-medium">${q.category}</span>
+                </div>
+            `;
+            container.appendChild(el);
+        });
+    } catch (err) {
+        showToast('Failed to load admin stats');
+    }
+}
+
+loadStats();
+</script>
+{% endblock %}

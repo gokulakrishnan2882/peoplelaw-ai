@@ -1,0 +1,61 @@
+{% extends "layout.html" %}
+
+{% block content %}
+<div class="dashboard-container">
+    <div class="flex justify-between items-center mb-4">
+        <h2 id="welcomeMsg" style="color: var(--primary);">Welcome 👋</h2>
+        <a href="/" class="btn btn-primary">➕ New Query</a>
+    </div>
+
+    <h3>My Query History</h3>
+    <div id="historyContainer" style="margin-top: 1rem;">
+        <!-- History cards go here -->
+        <p class="text-muted">Loading history...</p>
+    </div>
+</div>
+{% endblock %}
+
+{% block scripts %}
+<script>
+if (!isLoggedIn()) {
+    window.location.href = '/login';
+}
+
+const user = JSON.parse(localStorage.getItem('user') || '{}');
+document.getElementById('welcomeMsg').textContent = `Hello, ${user.full_name} 👋`;
+
+async function loadHistory() {
+    try {
+        const data = await api.get('/api/legal/history');
+        const container = document.getElementById('historyContainer');
+        container.innerHTML = '';
+        
+        if (data.queries.length === 0) {
+            container.innerHTML = '<p>No past queries found. Try asking a legal question!</p>';
+            return;
+        }
+        
+        data.queries.forEach(q => {
+            const date = new Date(q.created_at).toLocaleDateString();
+            const el = document.createElement('div');
+            el.className = 'history-card';
+            el.innerHTML = `
+                <div class="flex justify-between">
+                    <span class="badge badge-medium">${q.category || 'General'}</span>
+                    <span style="color: var(--text-muted); font-size: 0.9rem;">${date}</span>
+                </div>
+                <p style="margin-top: 0.5rem; font-weight: 500;">"${q.problem.substring(0, 100)}..."</p>
+                <div style="margin-top: 0.5rem; font-size: 0.9rem; color: var(--text-muted);">
+                    <strong>Act:</strong> ${q.ai_response?.act_name || 'N/A'}
+                </div>
+            `;
+            container.appendChild(el);
+        });
+    } catch (err) {
+        showToast('Failed to load history');
+    }
+}
+
+loadHistory();
+</script>
+{% endblock %}
